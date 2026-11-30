@@ -322,7 +322,7 @@ details summary::before{content:"›";display:inline-block;margin-right:6px;tran
     <div class="empty" id="vazio">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>
       <h2>Nenhuma nota na lista</h2>
-      <p>Busque um cliente salvo, arraste um PDF, cole uma lista com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou adicione à mão.</p>
+      <p>Busque um cliente salvo, arraste um PDF, cole um texto ou lista com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou adicione à mão.</p>
       <div class="actions">
         <button class="btn" data-a="editar">Adicionar nota</button>
         <button class="btn primary" data-a="escolherPdf">Importar PDF</button>
@@ -707,7 +707,7 @@ const app={
     if(!r.notas.length) return this.toast('Nenhuma nota encontrada nesse conteúdo.');
     if(this.fase!=='lista') this.voltarLista();
     this.notas.push(...r.notas.map(x=>({...x,sel:true}))); this.ignoradas=r.ignoradas||[];
-    this.aba('emitir'); this.render(); this.completarNomes();
+    this.aba('emitir'); this.carregarClientes().then(()=>this.render()); this.render(); this.completarNomes();
     this.toast(plural(r.notas.length,'nota adicionada','notas adicionadas'));
   },
   async completarNomes(){

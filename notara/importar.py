@@ -25,6 +25,10 @@ def ler(texto):
 
     if any(re.match(r"(?i)^cnpj\s*:?", l) for l in linhas):
         return _blocos(linhas), ignoradas
+    junto = " ".join(linhas)
+    if len(CNPJ_RE.findall(junto)) == 1 and re.search(r"(?i)e-?mail|cep|endere[çc]o|tomador|raz[ãa]o social|inscri[çc][ãa]o", junto):
+        nota = _avulso(junto)  # texto solto (e-mail, mensagem, cópia de outra nota): uma nota só
+        return ([nota] if nota else []), ignoradas
     return _simples(linhas), ignoradas
 
 
@@ -97,3 +101,53 @@ def _simples(linhas):
         unidade = re.sub(r"\s*[;|,\t-]+\s*$|^\s*[;|,\t-]+\s*", "", re.sub(r"\s{2,}", " ", unidade)).strip(" ;|,-\t")
         notas.append({"unidade": unidade, "cnpj": m.group(0), "descricao": "", "valor": v})
     return notas
+
+
+ROTULOS = re.compile(r"(?i)\b(tomador(?: de servi[çc]os?)?|nome\s*/\s*raz[ãa]o social|raz[ãa]o social|nome|cpf\s*/\s*cnpj|cnpj|cpf|"
+                     r"endere[çc]o|munic[íi]pio|uf|e-?mail|inscri[çc][ãa]o municipal|cep|valor(?: total)?|telefone)\s*:")
+
+
+def _avulso(t):
+    """Junta as informações de um texto embaralhado: CNPJ, nome, endereço, CEP, e-mail, IM, valor e período."""
+    m = CNPJ_RE.search(t)
+    if not m:
+        return None
+    cli = {}
+    e = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", t)
+    if e:
+        cli["email"] = e.group(0).rstrip(".")
+    c = re.search(r"(?i)cep\s*:?\s*(\d{5}-?\d{3})", t) or re.search(r"\b(\d{5}-\d{3})\b", t)
+    if c:
+        cli["cep"] = c.group(1)
+    im = re.search(r"(?i)inscri[çc][ãa]o municipal\s*:?\s*(?:\S+@\S+\s*)?([\d][\d.\-/]{3,})", t) or re.search(r"\b(\d\.\d{3}\.\d{3}-\d)\b", t)
+    if im:
+        cli["im"] = im.group(1).strip(".")
+    uf = re.search(r"(?i)\buf\s*:?\s*([A-Z]{2})\b", t)
+    if uf:
+        cli["uf"] = uf.group(1).upper()
+    # nome: a sequência em maiúsculas logo antes do CNPJ, sem os rótulos
+    antes = re.sub(r"(?i)tomador(?:\s+de\s+servi[çc]os?)?|dados do (?:tomador|cliente)", " ", ROTULOS.sub(" ", t[:m.start()]))
+    nome = re.findall(r"[A-ZÀ-Ý0-9][A-ZÀ-Ý0-9&.,'/ -]{2,}", antes)
+    if nome:
+        cli["nome"] = re.sub(r"\s{2,}", " ", nome[-1]).strip(" -,/")
+    # endereço: "RUA ... 77 - BAIRRO - CEP"
+    end = re.search(r"(?i)endere[çc]o\s*:(.*?)(?:cep\s*:|$)", t)
+    if end:
+        txt = ROTULOS.sub(" ", end.group(1)).strip(" -")
+        p = re.match(r"(.+?)\s+(\d+[A-Za-z]?)\s*(?:-\s*(.+?))?\s*-?\s*$", txt)
+        if p:
+            cli["logradouro"], cli["numero"] = p.group(1).strip(" ,"), p.group(2)
+            if p.group(3):
+                cli["bairro"] = p.group(3).strip(" -")
+    depois_cep = re.search(r"(?i)cep\s*:?\s*\d{5}-?\d{3}\s+([A-Za-zÀ-ÿ ]+?)\s+uf\s*:", t)
+    if depois_cep:
+        cli["municipio"] = depois_cep.group(1).strip()
+    v = re.search(r"(?i)valor[^\d]{0,20}?([\d.]+,\d{2})", t)
+    valor = _valor("R$ " + v.group(1)) if v else max((_valor(x) for x in re.findall(r"R\$\s*[\d.]+,\d{2}", t)), default=None)
+    if not valor:
+        return None
+    nota = {"unidade": "", "cnpj": m.group(0), "descricao": "", "valor": valor, "cliente": cli}
+    datas = re.findall(r"\b(\d{2}/\d{2}/\d{4})\b", t)
+    if len(datas) >= 2:
+        nota["periodo"] = (datas[0], datas[1])
+    return nota

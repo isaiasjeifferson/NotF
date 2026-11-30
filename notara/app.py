@@ -579,6 +579,16 @@ class Api:
                 dados.salvar_cliente(p, n["cnpj"], nome, extra=extra)
                 cli = dados.clientes(p)
             n["nome"] = cli.get(n["cnpj"], {}).get("nome", "")
+            per = n.pop("periodo", None)
+            if per and p:  # período do serviço: entra na descrição, e o fim dele vira a competência
+                base = (p.get("descricao_modelo") or "Prestação de serviço").split(" - ")[0].strip()
+                n["descricao"] = n["descricao"] or f"{base} - prestação de serviço entre os dias {per[0]} a {per[1]}"
+                try:
+                    fim = datetime.strptime(per[1], "%d/%m/%Y")
+                    if fim <= datetime.now():
+                        n["competencia"] = fim.strftime("%Y-%m-%d")
+                except ValueError:
+                    pass
             n["descricao"] = n["descricao"] or (dados.descricao(p, n["unidade"], cliente=n["nome"]) if p else n["unidade"])
         return {"notas": notas, "ignoradas": ignoradas}
 

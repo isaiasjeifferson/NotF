@@ -523,3 +523,19 @@ def test_importar_pdf_com_cadastro_do_cliente(ambiente):
     assert r["ok"] and r["notas"][0]["nome"] == "HOSPEDAGEM BH LTDA" and r["notas"][0]["valor"] == 10203.8
     c = d.clientes(d.empresa())["11444777000161"]
     assert c["email"] == "a@b.com" and c["cmun"] == "3550308" and c["numero"] == "77" and c["im"] == "7.702.044-8"
+
+
+def test_texto_solto_embaralhado(ambiente):
+    d = ambiente.dados
+    api = _cadastrar(ambiente)
+    api._consultar_cep = lambda cep: {"cmun": "3550308", "municipio": "São Paulo", "uf": "SP"}
+    t = ("TOMADOR DE SERVIÇOS Nome/Razão Social: CPF/CNPJ: HOSPEDAGEM BH LTDA 11.444.777/0001-61 Endereço: Município: "
+         "R PANDIA CALOGERAS 77 - LIBERDADE - CEP: 01525-020 São Paulo UF: SP E-mail: Inscrição Municipal: 7.702.044-8 "
+         "hostel@gmail.com\n\nserviço prestado entre os dias 26/09/2026 A 26/10/2026\n\nvalor: R$ 10.203,80")
+    r = api.importar_texto(t)
+    n = r["notas"][0]
+    assert n["nome"] == "HOSPEDAGEM BH LTDA" and n["valor"] == 10203.8
+    assert "26/09/2026 a 26/10/2026" in n["descricao"] and n["competencia"] == "2026-10-26"
+    c = d.clientes(d.empresa())["11444777000161"]
+    assert c["logradouro"] == "R PANDIA CALOGERAS" and c["numero"] == "77" and c["bairro"] == "LIBERDADE"
+    assert c["email"] == "hostel@gmail.com" and c["im"] == "7.702.044-8" and c["cmun"] == "3550308"
