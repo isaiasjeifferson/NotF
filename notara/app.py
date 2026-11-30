@@ -563,6 +563,21 @@ class Api:
         cli = dados.clientes(p) if p else {}
         for n in notas:
             n["cnpj"] = digitos(n["cnpj"])
+            extra = n.pop("cliente", None)
+            if p and extra:  # cadastro vindo no arquivo: vai para o cliente (o que estiver em branco no arquivo não apaga nada)
+                extra = {k: v for k, v in extra.items() if v}
+                if extra.get("cep"):
+                    extra["cep"] = digitos(extra["cep"])
+                    achado = self._consultar_cep(extra["cep"]) or {}
+                    for k, v in achado.items():
+                        extra.setdefault(k, v)
+                    if achado.get("cmun"):
+                        extra["cmun"] = achado["cmun"]
+                if extra.get("uf"):
+                    extra["uf"] = extra["uf"][:2].upper()
+                nome = extra.pop("nome", "") or cli.get(n["cnpj"], {}).get("nome", "")
+                dados.salvar_cliente(p, n["cnpj"], nome, extra=extra)
+                cli = dados.clientes(p)
             n["nome"] = cli.get(n["cnpj"], {}).get("nome", "")
             n["descricao"] = n["descricao"] or (dados.descricao(p, n["unidade"], cliente=n["nome"]) if p else n["unidade"])
         return {"notas": notas, "ignoradas": ignoradas}

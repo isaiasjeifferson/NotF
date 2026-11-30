@@ -28,10 +28,31 @@ def ler(texto):
     return _simples(linhas), ignoradas
 
 
+# Campos opcionais de cadastro do cliente ("Rótulo: valor"), guardados no cliente ao importar
+CADASTRO = (("nome", r"(nome|raz[ãa]o social)"), ("email", r"e-?mail"), ("fone", r"telefone"),
+            ("im", r"inscri[çc][ãa]o municipal|im"), ("cep", r"cep"), ("logradouro", r"(endere[çc]o|logradouro|rua)"),
+            ("numero", r"(n[úu]mero|n[ºo°])"), ("complemento", r"complemento"), ("bairro", r"bairro"),
+            ("municipio", r"(munic[íi]pio|cidade)"), ("uf", r"(uf|estado)"), ("info", r"informa[çc][õo]es complementares"))
+
+
+def _cadastro(l):
+    for campo, rot in CADASTRO:
+        m = re.match(rf"(?i)^(?:{rot})\s*:\s*(?P<v>.+)$", l)
+        if m:
+            return campo, m.group("v").strip()
+    return None, None
+
+
 def _blocos(linhas):
     notas, atual, campo = [], None, None
     for i, l in enumerate(linhas):
         low = l.lower()
+        if atual is not None and not low.startswith(("cnpj", "descri", "valor")):
+            k, v = _cadastro(l)
+            if k:
+                atual.setdefault("cliente", {})[k] = v
+                campo = None
+                continue
         if low.startswith("cnpj"):
             unidade = linhas[i - 1] if i else ""
             atual = {"unidade": unidade, "cnpj": "", "descricao": "", "valor": None}

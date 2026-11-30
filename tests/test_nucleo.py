@@ -512,3 +512,14 @@ def test_juntar_dois_computadores_em_uma_linha_do_tempo(ambiente):
     cl = d._juntar_clientes({"1": {"nome": "X", "usado": "2026-11-10 09:00", "unidades": {"U": {"valor": 1, "usado": "2026-11-10 09:00"}}}},
                             {"1": {"nome": "X", "email": "x@x.com", "usado": "2026-11-20 09:00", "unidades": {"U": {"valor": 2, "usado": "2026-11-20 09:00"}, "V": {"valor": 3}}}})
     assert cl["1"]["unidades"]["U"]["valor"] == 2 and "V" in cl["1"]["unidades"] and cl["1"]["email"] == "x@x.com"
+
+
+def test_importar_pdf_com_cadastro_do_cliente(ambiente):
+    d = ambiente.dados
+    api = _cadastrar(ambiente)
+    api._consultar_cep = lambda cep: {"logradouro": "Rua X", "bairro": "B", "municipio": "São Paulo", "uf": "SP", "cmun": "3550308"}
+    r = api.importar_texto("Hospedagem BH\nCNPJ: 11.444.777/0001-61\nNome: HOSPEDAGEM BH LTDA\nNúmero: 77\nCEP: 01525-020\n"
+                           "E-mail: a@b.com\nInscrição Municipal: 7.702.044-8\nDescrição: Lavanderia\nValor: R$ 10.203,80")
+    assert r["ok"] and r["notas"][0]["nome"] == "HOSPEDAGEM BH LTDA" and r["notas"][0]["valor"] == 10203.8
+    c = d.clientes(d.empresa())["11444777000161"]
+    assert c["email"] == "a@b.com" and c["cmun"] == "3550308" and c["numero"] == "77" and c["im"] == "7.702.044-8"
