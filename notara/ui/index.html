@@ -742,9 +742,10 @@ const app={
       <div class="group">
         <div class="field" id="ff-doc"><label class="req" for="f-doc">CNPJ ou CPF</label><input id="f-doc" class="num" value="${esc(fmtDoc(x.cnpj))}" ></div>
         <div class="field" id="ff-nome"><label class="req" for="f-nome">Cliente</label><input id="f-nome" value="${esc(x.nome)}" ></div>
-        <div class="field"><label for="f-uni">Unidade</label><input id="f-uni" value="${esc(x.unidade)}"></div>
+        <div class="field" id="ff-uni" ${x.unidade?'':'hidden'}><label for="f-uni">Unidade</label><input id="f-uni" value="${esc(x.unidade)}"></div>
         <div class="field" id="ff-val"><label class="req" for="f-val">Valor</label><input id="f-val" class="num" value="${x.valor?fmtNum(x.valor):''}" placeholder="0,00"></div>
-        <div class="field"><span class="lbl">Data de competência</span><span class="spacer"></span><button class="data-btn" id="f-data" data-v="${x.competencia||''}" data-a="calNota">${x.competencia?fmtData(x.competencia):`${fmtData(this.competencia||isoHoje())} · da lista`} ${ICON.seta}</button></div>
+        ${x.unidade?'':`<button class="field click" id="f-uni-add" data-a="mostrarUnidade"><span class="lbl" style="color:var(--blue)">+ Unidade ou filial</span></button>`}
+        <div class="field"><span class="lbl">Data de competência</span><span class="spacer"></span><button class="data-btn" id="f-data" data-v="${x.competencia||''}" data-a="calNota">${fmtData(x.competencia||this.competencia||isoHoje())} ${ICON.seta}</button></div>
       </div>${pre&&x.valor?'<p class="hint">Preenchido com o último valor. Altere se mudou.</p>':''}
       ${(this.s.empresa.servicos||[]).length>1?`<div class="gt">Serviço</div><div class="group"><div class="field"><select id="f-srv" aria-label="Serviço" style="flex:1">
         <option value="">Automático</option>${this.s.empresa.servicos.map(v=>{const c=v.cod_nacional+'|'+(v.nbs||'');return `<option value="${c}" ${x.servico===c?'selected':''}>${fmtCod(v.cod_nacional)} · ${esc(nomeSrv(v))}</option>`}).join('')}</select></div></div>`:''}
@@ -790,6 +791,7 @@ const app={
     $('#f-desc').value=o.u.nome?await api().descricao_cliente(o.c.cnpj,o.u.nome):await api().descricao('');
     this._dadosCliNota?.(o.c.cnpj); $('#f-qc').value=''; $('#f-qc-res').hidden=true; $('#f-val').focus(); $('#f-val').select(); },
   /* ================= Emitir ================= */
+  mostrarUnidade(){ $('#ff-uni').hidden=false; $('#f-uni-add')?.remove(); $('#f-uni').focus(); },
   calLista(_,el){ this.calendario(el,this.competencia,v=>this.mudarCompetencia(v)); },
   calNota(_,el){ this.calendario(el,el.dataset.v||this.competencia||isoHoje(),v=>{ el.dataset.v=v; el.innerHTML=`${fmtData(v)} ${ICON.seta}`; },true); },
   calendario(origem,valor,escolher,naNota){
@@ -809,7 +811,7 @@ const app={
       }
       c.innerHTML=`<div class="cal-cab"><button class="cal-tit" data-modo="meses">${MESES[m-1]}</button><button class="cal-tit" data-modo="anos">${y}</button><span class="spacer"></span>
           <button class="cal-nav" data-d="-1" aria-label="Mês anterior">‹</button><button class="cal-nav" data-d="1" aria-label="Próximo mês" ${y*100+m>=+hoje.slice(0,4)*100+ +hoje.slice(5,7)?'disabled':''}>›</button></div>
-        ${corpo}<div class="cal-pe"><button data-hoje>Hoje</button>${naNota?'<button data-lista>Usar a da lista</button>':''}</div>`;
+        ${corpo}<div class="cal-pe"><button data-hoje>Hoje</button></div>`;
     };
     c.onclick=ev=>{ ev.stopPropagation(); const b=ev.target.closest('button'); if(!b||b.disabled) return;
       if(b.dataset.v){ escolher(b.dataset.v); return this.fecharCal(); }
